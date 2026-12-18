@@ -2,6 +2,7 @@
 name = "bybit-trading-bot"
 main = "worker.js"
 compatibility_date = "2026-12-18"
+keep_vars = true
 
 [vars]
 EXECUTION_ENABLED = "false"
