@@ -304,7 +304,7 @@ async function sign(secret, payload) {
 }
 
 class BybitDemo {
-  constructor(apiKey, apiSecret, fetchFn = fetch) {
+  constructor(apiKey, apiSecret, fetchFn = (...args) => fetch(...args)) {
     this.apiKey = (apiKey || "").trim();
     this.apiSecret = (apiSecret || "").trim();
     this.fetch = fetchFn;
