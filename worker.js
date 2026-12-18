@@ -1,5 +1,4 @@
-// Bundle único para colar no editor da Cloudflare. Gerado dos módulos em worker/src/.
-// Sem segredos. Ambiente demo bloqueado, execução desligada por omissão.
+// Bundle único. Sem segredos. Ambiente demo bloqueado, execução desligada por omissão.
 
 // Lista final fechada pelo Fabiano em 18/12/2026: 592 símbolos OK na validação Bybit.
 // md5 da lista de origem: 08c0d8580b78a5f28ceb16d08c89e54c
@@ -752,7 +751,7 @@ async function handleRequest(request, env) {
   try {
     if (path === "/telegram/webhook" && request.method === "POST") return handleWebhook(request, cfg);
     if (path === "/api/session" && request.method === "POST") return handleSessionPost(request, cfg);
-    if (path === "/health") return json({ ok: true, environment: ENVIRONMENT, executionEnabled: cfg.executionEnabled });
+    if (path === "/health") return json({ ok: true, environment: ENVIRONMENT, executionEnabled: cfg.executionEnabled, readEnabled: cfg.readEnabled, hasBotToken: !!cfg.botToken, hasOwnerId: !!cfg.ownerId, hasMiniappUrl: !!cfg.miniappUrl });
 
     const auth = await authenticate(request, cfg);
     if (auth.error) return auth.error;
