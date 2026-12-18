@@ -6,7 +6,7 @@ keep_vars = true
 
 [vars]
 EXECUTION_ENABLED = "false"
-READ_ENABLED = "false"
+READ_ENABLED = "true"
 MINIAPP_URL = "https://ferreirafabiano.github.io/bybit-trading-bot/?backend=https://bybit-trading-bot.ferreira-fabiano.workers.dev"
 
 # Redeploy para aplicar Secrets criados no Dashboard

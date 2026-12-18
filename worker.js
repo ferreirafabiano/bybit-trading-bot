@@ -758,7 +758,7 @@ async function handleRequest(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (path === "/telegram/webhook" && request.method === "POST") return handleWebhook(request, cfg);
     if (path === "/api/session" && request.method === "POST") return handleSessionPost(request, cfg);
-    if (path === "/health") return json({ ok: true, environment: ENVIRONMENT, executionEnabled: cfg.executionEnabled, readEnabled: cfg.readEnabled, hasBotToken: !!cfg.botToken, hasOwnerId: !!cfg.ownerId, hasMiniappUrl: !!cfg.miniappUrl });
+    if (path === "/health") return json({ ok: true, environment: ENVIRONMENT, executionEnabled: cfg.executionEnabled, readEnabled: cfg.readEnabled, hasBotToken: !!cfg.botToken, hasOwnerId: !!cfg.ownerId, hasMiniappUrl: !!cfg.miniappUrl, hasBybitKey: !!cfg.bybitKey, hasBybitSecret: !!cfg.bybitSecret });
 
     const auth = await authenticate(request, cfg);
     if (auth.error) return auth.error;
