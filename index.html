@@ -67,7 +67,7 @@ label{font-size:13px;color:var(--mut);display:block;margin:8px 0 4px}
     <label>Alavancagem (máx. 10x)</label>
     <input id="leverage" type="number" min="1" max="10" step="1" value="5">
     <div class="grid">
-      <div><label>Stop loss (preço, obrigatório)</label><input id="stopLoss" type="number" step="any" placeholder="Preço do SL"></div>
+      <div><label id="slLabel">Stop loss (%, obrigatório)</label><div class="row"><button id="slModePct" class="on grow">%</button><button id="slModePrice" class="grow">Preço</button></div><input id="stopLoss" type="number" step="any" placeholder="Ex.: 2 para 2%"></div>
       <div><label>Take profit (preço, opcional)</label><input id="takeProfit" type="number" step="any" placeholder="Opcional"></div>
     </div>
     <div id="riskWarn" class="mut" style="margin-top:8px"></div>
@@ -255,6 +255,16 @@ function riskWarnings() {
   $("riskWarn").textContent = msgs.join(" ");
 }
 
+let slMode = "pct";
+function setSlMode(mode) {
+  slMode = mode;
+  $("slModePct").classList.toggle("on", mode === "pct");
+  $("slModePrice").classList.toggle("on", mode === "price");
+  $("slLabel").textContent = mode === "pct" ? "Stop loss (%, obrigatório)" : "Stop loss (preço, obrigatório)";
+  $("stopLoss").placeholder = mode === "pct" ? "Ex.: 2 para 2%" : "Preço do SL";
+}
+$("slModePct").addEventListener("click", () => setSlMode("pct"));
+$("slModePrice").addEventListener("click", () => setSlMode("price"));
 $("reviewOpen").addEventListener("click", () => {
   const leverage = Number($("leverage").value);
   const stopLoss = Number($("stopLoss").value);
@@ -262,10 +272,12 @@ $("reviewOpen").addEventListener("click", () => {
   if (!selectedSymbol) return addError("abertura", "Escolhe um par dos 592 da lista final.");
   if (!(leverage >= 1 && leverage <= 10)) return addError("abertura", "Alavancagem máxima é 10x.");
   if (!(stopLoss > 0)) return addError("abertura", "Stop loss é obrigatório.");
-  pendingOpen = {type: "open", symbol: selectedSymbol, side, marginPct, leverage, stopLoss, takeProfit};
+  pendingOpen = slMode === "pct"
+    ? {type: "open", symbol: selectedSymbol, side, marginPct, leverage, stopLossPct: stopLoss, takeProfit}
+    : {type: "open", symbol: selectedSymbol, side, marginPct, leverage, stopLoss, takeProfit};
   $("summaryText").innerHTML =
     `<b>${esc(selectedSymbol)}</b> ${side.toUpperCase()} · margem ${marginPct}% · ${leverage}x<br>` +
-    `<span class="sl">SL ${stopLoss}</span>${takeProfit ? " · TP " + takeProfit : " · sem TP"}`;
+    `<span class="sl">SL ${stopLoss}${slMode === "pct" ? "%" : ""}</span>${takeProfit ? " · TP " + takeProfit : " · sem TP"}`;
   $("summary").style.display = "block";
   window.scrollTo({top: 0, behavior: "smooth"});   // resumo só no topo
 });

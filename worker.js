@@ -589,6 +589,11 @@ async function executeAction(cfg, action) {
   if (a.type === "open") {
     const ticker = await bybit.ticker(a.symbol);
     const last = Number((((ticker || {}).list || [])[0] || {}).lastPrice);
+    if (Number(a.stopLossPct) > 0) {
+      const pct = Number(a.stopLossPct);
+      if (!(pct >= 0.1 && pct <= 50)) throw new Error("SL em % tem de estar entre 0,1% e 50%.");
+      a.stopLoss = a.side === "long" ? last * (1 - pct / 100) : last * (1 + pct / 100);
+    }
     const check = validateOpen({ ...a, entryPrice: last, openPositions: positions.length });
     if (!check.ok) throw new Error(check.errors.join(" "));
     const wallet = await bybit.walletBalance();
