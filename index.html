@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trading Bybit Demo</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#2a313c;--txt:#e6edf3;--mut:#8b949e;--grn:#2ea043;--red:#da3633;--yel:#d29922;--blu:#1f6feb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,sans-serif;padding:10px 10px 76px}
+h2{font-size:15px;margin:0}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1}.mut{color:var(--mut);font-size:13px}
+button{background:#21262d;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:14px;cursor:pointer}
+button.on{background:var(--blu);border-color:var(--blu)}button.grn{background:var(--grn);border-color:var(--grn)}
+button.red{background:var(--red);border-color:var(--red)}button.small{padding:5px 9px;font-size:13px}
+input,select{background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:9px;width:100%;font-size:15px}
+label{font-size:13px;color:var(--mut);display:block;margin:8px 0 4px}
+#banner{font-size:13px;padding:8px 10px;border-radius:9px;background:#21262d;border:1px solid var(--line)}
+#banner.ok{border-color:var(--grn);color:#7ee787}#warn{font-size:12px;color:var(--yel);margin-top:6px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:#161b22;border-top:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;padding:14px;background:transparent}.tabs button.on{background:#21262d;color:#fff}
+.info{cursor:pointer;color:var(--mut);border:1px solid var(--line);border-radius:50%;width:20px;height:20px;text-align:center;line-height:19px;font-size:12px;flex:none}
+.detail{display:none;color:var(--mut);font-size:13px;margin-top:8px}.detail.open{display:block}
+.badge{font-size:11px;padding:2px 7px;border-radius:20px;border:1px solid var(--line)}
+.badge.yel{background:#3a2d07;color:#f0c94a;border-color:var(--yel)}.badge.grn{background:#0d2818;color:#7ee787;border-color:var(--grn)}
+.badge.red{background:#3a0d0c;color:#ff9c99;border-color:var(--red)}
+.pos{color:#7ee787}.neg{color:#ff9c99}.sl{color:#ff9c99}
+#summary{display:none;border-color:var(--blu)}#toast{display:none;background:#0d2818;border:1px solid var(--grn);border-radius:9px;padding:9px;margin:10px 0}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:18px;z-index:9}
+#modal .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:420px;width:100%}
+.symlist{max-height:180px;overflow:auto}.symlist button{display:block;width:100%;text-align:left;margin:4px 0}
+.err{font-size:12px;color:#ff9c99;word-break:break-word}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+</head>
+<body>
+<div id="banner">A ligar ao backend…</div>
+<div id="warn">⚠ Demo Trading Bybit. Sem execução real. Confirma sempre antes de abrir ou fechar.</div>
+<div class="row" style="margin-top:10px">
+  <button id="toggleValues">VER</button>
+  <span class="mut grow" id="balanceLine">Saldo: •••• $</span>
+  <button id="updateApp" class="small">Atualizar app</button>
+</div>
+<div id="toast"></div>
+
+<section id="tab-trading">
+  <div class="card" id="summary">
+    <div class="row"><h2 class="grow">Confirmar abertura</h2><span class="info" data-d="sumD">ⓘ</span></div>
+    <div id="summaryText" style="margin:8px 0"></div>
+    <div class="detail" id="sumD">Resumo no topo, como pedido. Nada é enviado sem tocares em Confirmar. O backend revalida limites, símbolo e confirmação.</div>
+    <div class="row"><button class="grn grow" id="confirmOpen">Confirmar</button><button class="grow" id="cancelOpen">Cancelar</button></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2 class="grow">Nova operação</h2><span class="info" data-d="tradeD">ⓘ</span></div>
+    <div class="detail" id="tradeD">Só os 592 pares da lista final. Margem máxima 3% do saldo, alavancagem máxima 10x, stop loss obrigatório, take profit único e opcional, máximo 15 posições. Avisos sem bloquear: 6 a 8 posições já é muito; margem 1 a 2% normal, 3% excecional; risco total não protegido máximo 5%; perda diária de 3% trava novas aberturas por disciplina; colheita mensal de 50% do lucro e capitalização com risco proporcional.</div>
+    <label>Par (pesquisar nos 592)</label>
+    <input id="symbolSearch" placeholder="Ex.: BTCUSDT" autocomplete="off">
+    <div class="symlist" id="symbolResults"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="sideLong" class="on grow">LONG</button>
+      <button id="sideShort" class="grow">SHORT</button>
+    </div>
+    <label>Margem (% do saldo)</label>
+    <div class="row" id="marginBtns">
+      <button data-m="1" class="grow">1%</button><button data-m="2" class="grow on">2%</button><button data-m="3" class="grow">3%</button>
+    </div>
+    <label>Alavancagem (máx. 10x)</label>
+    <input id="leverage" type="number" min="1" max="10" step="1" value="5">
+    <div class="grid">
+      <div><label>Stop loss (preço, obrigatório)</label><input id="stopLoss" type="number" step="any" placeholder="Preço do SL"></div>
+      <div><label>Take profit (preço, opcional)</label><input id="takeProfit" type="number" step="any" placeholder="Opcional"></div>
+    </div>
+    <div id="riskWarn" class="mut" style="margin-top:8px"></div>
+    <button id="reviewOpen" class="grn" style="width:100%;margin-top:12px">Rever e confirmar</button>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2 class="grow">Radar / Flow / OI</h2><span class="info" data-d="radarD">ⓘ</span></div>
+    <div class="detail" id="radarD">Regras guardadas: ADX/volume não bloqueiam; só timeframes contraditórios/NEUTRO e RSI extremo direcional bloqueiam; contra Diário/regime BTC/USDT.D+BTC.D é só contexto. Flow/OI só contexto: Exchange Flow BTC em 10 corretoras públicas, Liquidity Levels Call/Put Wall Deribit sem Intraday Flip inventado, Spot Volume agregado com cobertura assinalada.</div>
+    <p class="mut">Contexto indisponível: fonte ainda não ligada. Sem valores inventados.</p>
+  </div>
+</section>
+
+<section id="tab-posicoes" hidden>
+  <div class="card">
+    <div class="row"><h2 class="grow">PnL em aberto</h2><span class="info" data-d="pnlD">ⓘ</span></div>
+    <div class="detail" id="pnlD">Somas por sinal. Com valores ocultos, $ fica mascarado e a % fica sempre visível. POSITIVAS fecha só as positivas. FECHAR TUDO fecha todas. Todos os fechos pedem confirmação adicional.</div>
+    <div id="pnlSums" class="mut" style="margin:8px 0">Sem dados do backend.</div>
+    <div class="row">
+      <button id="closePositives" class="grn grow">POSITIVAS (0)</button>
+      <button id="closeAll" class="red grow">FECHAR TUDO</button>
+    </div>
+  </div>
+  <div id="positions"></div>
+</section>
+
+<section id="tab-historico" hidden>
+  <div class="card">
+    <div class="row"><h2 class="grow">Histórico real</h2><span class="info" data-d="histD">ⓘ</span></div>
+    <div class="detail" id="histD">Operações realmente fechadas devolvidas pela Bybit Demo. Oculto mostra só %; VER mostra $ e %. A Bybit guarda ordens demo por 7 dias, por isso o backend deve arquivar o histórico fechado.</div>
+    <div id="historySummary" class="mut" style="margin:8px 0">Sem dados do backend.</div>
+    <div id="history"></div>
+  </div>
+</section>
+
+<div class="card">
+  <div class="row"><h2 class="grow">ÚLTIMO ERRO</h2><span class="info" data-d="errD">ⓘ</span></div>
+  <div class="detail" id="errD">Últimas 20 falhas do backend e da app. Nada silencioso.</div>
+  <div id="errors" class="err">Sem erros registados.</div>
+</div>
+
+<nav class="tabs">
+  <button data-tab="trading" class="on">Trading</button>
+  <button data-tab="posicoes">Posições</button>
+  <button data-tab="historico">Histórico</button>
+</nav>
+
+<div id="modal"><div class="box">
+  <p id="modalText"></p>
+  <div class="row"><button id="modalYes" class="red grow">Sim, fechar</button><button id="modalNo" class="grow">Cancelar</button></div>
+</div></div>
+
+<script>
+"use strict";
+// Sem segredos nesta página. O backend é configurado por ?backend= ou fica
+// guardado localmente; em produção define BACKEND_URL antes de publicar.
+const BACKEND_URL = (new URLSearchParams(location.search).get("backend") || localStorage.getItem("backendUrl") || "").replace(/\/$/, "");
+const SYMBOLS = ["NOTUSDT", "INITUSDT", "AKEUSDT", "AEONUSDT", "EGLDUSDT", "BOTUSDT", "MRNAUSDT", "NMRUSDT", "FILUSDT", "WLDUSDT", "ARXUSDT", "SOXLUSDT", "USDEXUSDT", "NVDLUSDT", "MVLLUSDT", "EIGENUSDT", "MSTUUSDT", "ENAUSDT", "AMDLUSDT", "RIVERUSDT", "FLUIDUSDT", "B2USDT", "DUSKUSDT", "MOVRUSDT", "INTWUSDT", "LDOUSDT", "FETUSDT", "ORDIUSDT", "NESAUSDT", "TIAUSDT", "PENDLEUSDT", "WIFUSDT", "MMTUSDT", "BMNRUSDT", "RVNUSDT", "CLSKUSDT", "1000000MOGUSDT", "BIOUSDT", "ALABUSDT", "CRDOUSDT", "USARUSDT", "FFUSDT", "UBUSDT", "CONLUSDT", "XPLUSDT", "STRKUSDT", "TEMUSDT", "CRVUSDT", "MONUSDT", "LABUSDT", "CASHCATUSDT", "JUPUSDT", "APTUSDT", "COOKIEUSDT", "TWTUSDT", "CHIPUSDT", "ROBOUSDT", "ARMUSDT", "ZILUSDT", "ACHUSDT", "VIRTUALUSDT", "BEUSDT", "AVNTUSDT", "ARUSDT", "GENIUSUSDT", "CFGUSDT", "TQQQUSDT", "WUSDT", "OPENUSDT", "DOTUSDT", "ETHUSDT", "SHAZUSDT", "ATHUSDT", "FARTCOINUSDT", "1000NEIROCTOUSDT", "YFIUSDT", "DRVUSDT", "ELSAUSDT", "CROUSDT", "0GUSDT", "PLUMEUSDT", "MINAUSDT", "LINKUSDT", "ICPUSDT", "ASTSUSDT", "KAITOUSDT", "SUIUSDT", "IRENUSDT", "AIXBTUSDT", "FWDIUSDT", "GALAUSDT", "METUSDT", "XDCUSDT", "CVXUSDT", "AZTECUSDT", "FOGOUSDT", "MARSCOINUSDT", "GRASSUSDT", "INFQUSDT", "WALUSDT", "MORPHOUSDT", "ZEREBROUSDT", "PEOPLEUSDT", "AAVEUSDT", "KSMUSDT", "PYTHUSDT", "RAYDIUMUSDT", "1000BONKUSDT", "ARCUSDT", "NBISUSDT", "LITUSDT", "NVDAUSDT", "1INCHUSDT", "SNXXUSDT", "THETAUSDT", "CBRSUSDT", "NIULAIUSDT", "HOODUSDT", "SKUUUSDT", "GIGGLEUSDT", "MARAUSDT", "OGNUSDT", "PROVEUSDT", "POWERUSDT", "CRWVUSDT", "ADAUSDT", "POETUSDT", "AAOIUSDT", "BABYUSDT", "FLOCKUSDT", "ONDOUSDT", "RENDERUSDT", "DASHUSDT", "ZKUSDT", "DOGEUSDT", "POPCATUSDT", "ARKMUSDT", "SAPIENUSDT", "COHRUSDT", "BROCCOLIUSDT", "DEXEUSDT", "SEIUSDT", "XTZUSDT", "2ZUSDT", "MRVLUSDT", "UNIUSDT", "ZAMAUSDT", "TAOUSDT", "MSTRUSDT", "LITEUSDT", "RAMUSDT", "AMDSTOCKUSDT", "CGPTUSDT", "GOATUSDT", "KORUUSDT", "ETCUSDT", "JELLYJELLYUSDT", "ROSEUSDT", "SNXUSDT", "CRCLUSDT", "SANDUSDT", "APEUSDT", "USUSDT", "STXXUSDT", "ZENUSDT", "BILLUSDT", "AXSUSDT", "HBARUSDT", "NIGHTUSDT", "FOLKSUSDT", "BEATUSDT", "VANAUSDT", "REUSDT", "SOLUSDT", "PHAUSDT", "JASMYUSDT", "AXTIUSDT", "ALTUSDT", "DEEPUSDT", "MEWUSDT", "ENSOUSDT", "AEHRUSDT", "SYRUPUSDT", "COTIUSDT", "GASUSDT", "SLPUSDT", "DELLUSDT", "RLCUSDT", "ETHFIUSDT", "NEOUSDT", "BATUSDT", "INTCUSDT", "AUSDT", "ONTUSDT", "AKTUSDT", "BOMEUSDT", "USELESSUSDT", "SMCIUSDT", "IRYSUSDT", "CYPHUSDT", "INJUSDT", "BERAUSDT", "PIPPINUSDT", "WDCUSDT", "ONGUSDT", "OPGUSDT", "HUSDT", "POWRUSDT", "HOMEUSDT", "PENGUUSDT", "API3USDT", "MELANIAUSDT", "GMTUSDT", "MEUSDT", "PUMPFUNUSDT", "SPACEUSDT", "ZETAUSDT", "JTOUSDT", "RSRUSDT", "SUSDT", "AVAXUSDT", "MANAUSDT", "SAHARAUSDT", "TNSRUSDT", "GMXUSDT", "HMSTRUSDT", "STXUSDT", "XLMUSDT", "BANANAUSDT", "BRETTUSDT", "FORMUSDT", "KITEUSDT", "DDOGUSDT", "ENSUSDT", "RAVEUSDT", "KAVAUSDT", "ORCLUSDT", "ALCHUSDT", "IOTAUSDT", "CHILLGUYUSDT", "MUUUSDT", "NOMUSDT", "COAIUSDT", "HUMAUSDT", "ZHIPUUSDT", "EWTUSDT", "VETUSDT", "LRCXUSDT", "GRTUSDT", "CVCUSDT", "SHIB1000USDT", "WLFIUSDT", "MOODENGUSDT", "SMHUSDT", "BBUSDT", "1000PEPEUSDT", "SOXXUSDT", "XRPUSDT", "HPEUSDT", "SUSHIUSDT", "ZROUSDT", "FLOWUSDT", "SSVUSDT", "COINUSDT", "OGUSDT", "ONDSUSDT", "ARBUSDT", "AEROUSDT", "OPNUSDT", "TUSDT", "BCHUSDT", "DYDXUSDT", "IONQUSDT", "ONUSDT", "ESPORTSUSDT", "BICOUSDT", "AGLDUSDT", "AUCTIONUSDT", "MANTAUSDT", "MNTUSDT", "KERNELUSDT", "PURRUSDT", "QNTUSDT", "VVVUSDT", "AMATUSDT", "RDWUSDT", "ALGOUSDT", "CHZUSDT", "POLUSDT", "STABLEUSDT", "TWSTUSDT", "SAGAUSDT", "ZKPUSDT", "CIENUSDT", "RUNEUSDT", "IBITUSDT", "TSMUSDT", "MINIMAXUSDT", "BTCUSDT", "COWUSDT", "USUALUSDT", "SOPHUSDT", "TRIAUSDT", "GRAMUSDT", "GRIFFAINUSDT", "AIGENSYNUSDT", "PLTRUSDT", "ORCAUSDT", "GEVUSDT", "TRBUSDT", "ASMLUSDT", "LUMIAUSDT", "MEMEUSDT", "OPUSDT", "1000LUNCUSDT", "HYPEUSDT", "QTUMUSDT", "ADIUSDT", "DOODUSDT", "INXUSDT", "SKYUSDT", "HIVEUSDT", "QCOMUSDT", "BLURUSDT", "ENJUSDT", "YGGUSDT", "BNCUSDT", "MOVEUSDT", "SXTUSDT", "CELOUSDT", "LUNA2USDT", "TRUMPUSDT", "ZHONGJIUSDT", "WAVESUSDT", "GLWUSDT", "INUSDT", "PRLUSDT", "LONGXIAUSDT", "SENTUSDT", "CLANKERUSDT", "FLEXUSDT", "CCUSDT", "SAMSUNGEMUSDT", "REDUSDT", "ZORAUSDT", "SNDKUSDT", "CPUSDT", "TXNUSDT", "BTRUSDT", "BTWUSDT", "AVGOUSDT", "KATUSDT", "CATIUSDT", "SKHYUSDT", "HYPERUSDT", "CYBERUSDT", "IMXUSDT", "LAUSDT", "DRAMUSDT", "DYMUSDT", "NEARUSDT", "NILUSDT", "METAUSDT", "AXISUSDT", "CAKEUSDT", "MAGSUSDT", "BSVUSDT", "KGENUSDT", "RDDTUSDT", "GOOGLUSDT", "APEXUSDT", "CARVUSDT", "IOTXUSDT", "UMAUSDT", "QNTXUSDT", "CSCOUSDT", "BIGTIMEUSDT", "BIRBUSDT", "SIGNUSDT", "IOUSDT", "HIMSUSDT", "DOSUSDT", "SQDUSDT", "KASUSDT", "SKHYNIXUSDT", "THEUSDT", "MSFTUSDT", "BANKUSDT", "TREEUSDT", "MYXUSDT", "RKLBUSDT", "OKBUSDT", "SAMSUNGUSDT", "WETUSDT", "BUSDT", "COMPUSDT", "SLXUSDT", "1000RATSUSDT", "QQQUSDT", "BNBUSDT", "EULUSDT", "AMZNUSDT", "LSKUSDT", "ALLOUSDT", "TEAMUSDT", "LPTUSDT", "ZKCUSDT", "TRUSTUSDT", "BLENDUSDT", "COREUSDT", "CRWDUSDT", "MUUSDT", "SAFEUSDT", "MIRAUSDT", "SUPERUSDT", "CLUSDT", "FUTUUSDT", "ZRXUSDT", "LTCUSDT", "B3USDT", "RECALLUSDT", "WCTUSDT", "SPKUSDT", "TSLAUSDT", "NETUSDT", "FUSDT", "BZUSDT", "SPXUSDT", "EWJUSDT", "DGAIUSDT", "XMRUSDT", "APRUSDT", "HANAUSDT", "EWYUSDT", "POPMARTUSDT", "AXLUSDT", "IOSTUSDT", "BXUSDT", "CXMTUSDT", "MRKUSDT", "ACEUSDT", "BREVUSDT", "KMNOUSDT", "JPMUSDT", "XOMUSDT", "SPYUSDT", "SHELLUSDT", "EWZUSDT", "FLRUSDT", "ASTERUSDT", "MERLUSDT", "ACUUSDT", "SKRUSDT", "LINEAUSDT", "ATOMUSDT", "ESPUSDT", "NOWUSDT", "ZECUSDT", "CROSSUSDT", "FLNCUSDT", "MUSDT", "RAREUSDT", "IWMUSDT", "CFXUSDT", "SPCXUSDT", "UNHUSDT", "RESOLVUSDT", "XPINUSDT", "EDGEUSDT", "XVGUSDT", "WOOUSDT", "QUSDT", "1000FLOKIUSDT", "XAGUSDT", "LRCUSDT", "BBXUSDT", "NAORISUSDT", "ICNTUSDT", "PONSUSDT", "TBTUSDT", "ANUUUSDT", "XLFUSDT", "JSTUSDT", "AMGNUSDT", "HNTUSDT", "MAGICUSDT", "BANUSDT", "HYUNDAIUSDT", "FLYUSDT", "ERAUSDT", "HEMIUSDT", "PORTALUSDT", "GPSUSDT", "ACTUSDT", "TAIKOUSDT", "OKTAUSDT", "REZUSDT", "GDXUSDT", "PREDICTUSDT", "ATUSDT", "CYSUSDT", "RIVNUSDT", "BEAMUSDT", "NKEUSDT", "ANTUSDT", "TTWOUSDT", "PANWUSDT", "NFLXUSDT", "XAUTUSDT", "XAUUSDT", "EDENUSDT", "PAXGUSDT", "XANUSDT", "AVAAIUSDT", "ORDERUSDT", "GPROUSDT", "BRKBUSDT", "AAPLUSDT", "JCTUSDT", "PHAROSUSDT", "ADBEUSDT", "TRXUSDT", "UAIUSDT", "EURUSDUSDT", "COSTUSDT", "MUBARAKUSDT", "SMICUSDT", "MAUSDT", "SOMIUSDT", "GBPUSDUSDT", "IBMUSDT", "MCDUSDT", "BABAUSDT", "DNAUSDT", "MAGMAUSDT", "USDCUSDT", "USDEUSDT", "EBAYUSDT", "USD1USDT", "HDUSDT", "WMTUSDT", "DATAUSDT", "APPSTOCKUSDT", "PARTIUSDT", "JDUSDT", "CKBUSDT", "KSTRUSDT", "USDJPYUSDT", "TLTUSDT", "LLYUSDT", "BLUAIUSDT", "LIGHTUSDT", "STRNUSDT", "SHEINUSDT", "SONICUSDT", "TRUTHUSDT", "KAIAUSDT", "MEGAUSDT", "FHEUSDT", "AWEUSDT", "BSBUSDT", "SHOPUSDT", "BWETUSDT", "BARDUSDT", "ANDDUSDT", "CTUSDT", "UNITREEUSDT", "ARIAUSDT", "DJTUSDT", "XDPUSDT", "ARKUSDT", "ACNUSDT", "GWEIUSDT", "SOONUSDT", "SKYAI1USDT", "ZESTUSDT", "IDOLUSDT", "BASEDUSDT", "FIGHTUSDT", "SKDDUSDT", "UVXYUSDT", "SQQQUSDT", "SNDQUSDT", "GRVTUSDT", "PIEVERSEUSDT", "DAMDUSDT", "BLESSUSDT", "CLOUSDT", "NVDUSDT", "SOXSUSDT", "OUSDT", "CAPUSDT"];
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+let visible = false;              // valores ocultos por omissão
+let side = "long", marginPct = 2, selectedSymbol = "";
+let state = null, pendingOpen = null, modalAction = null;
+const localErrors = [];
+
+const $ = (id) => document.getElementById(id);
+const money = (v) => !visible ? "•••• $" : (Number.isFinite(Number(v)) && v !== null
+  ? Number(v).toLocaleString("pt-PT", {minimumFractionDigits:2, maximumFractionDigits:2}) + " $" : "não devolvido");
+const pct = (v) => Number.isFinite(Number(v)) && v !== null
+  ? (Number(v) >= 0 ? "+" : "") + Number(v).toFixed(2).replace(".", ",") + "%" : "não devolvido";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+document.querySelectorAll(".info").forEach((el) => el.addEventListener("click", () => $(el.dataset.d).classList.toggle("open")));
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  ["trading", "posicoes", "historico"].forEach((t) => $("tab-" + t).hidden = t !== b.dataset.tab);
+  window.scrollTo({top: 0});
+}));
+$("toggleValues").addEventListener("click", () => {
+  visible = !visible;
+  $("toggleValues").textContent = visible ? "OCULTAR" : "VER";
+  render();
+});
+$("updateApp").addEventListener("click", async () => {
+  const session = localStorage.getItem("sessionToken");
+  const backend = localStorage.getItem("backendUrl");
+  try { if (window.caches) { for (const k of await caches.keys()) await caches.delete(k); } } catch (e) {}
+  localStorage.clear();
+  if (session) localStorage.setItem("sessionToken", session);   // preserva sessão
+  if (backend) localStorage.setItem("backendUrl", backend);
+  location.reload();
+});
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  setTimeout(() => { t.style.display = "none"; }, 10000);      // desaparece em 10s
+}
+function addError(where, message) {
+  localErrors.unshift({at: new Date().toISOString(), where, message: String(message)});
+  if (localErrors.length > 20) localErrors.length = 20;
+  renderErrors();
+}
+function renderErrors() {
+  const backendErrors = (state && state.errors) || [];
+  const all = [...localErrors, ...backendErrors].slice(0, 20);
+  $("errors").innerHTML = all.length
+    ? all.map((e) => esc(e.at) + " · " + esc(e.where) + ": " + esc(e.message)).join("<br>")
+    : "Sem erros registados.";
+}
+
+async function api(path, options = {}) {
+  if (!BACKEND_URL) throw new Error("Backend não configurado (?backend=https://…).");
+  const session = localStorage.getItem("sessionToken") || "";
+  const res = await fetch(BACKEND_URL + path, {
+    ...options,
+    headers: {"Content-Type": "application/json", ...(session ? {Authorization: "Bearer " + session} : {}), ...(options.headers || {})},
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+async function connect() {
+  try {
+    if (!BACKEND_URL) { $("banner").textContent = "Backend não configurado. Abre pelo botão do bot ou usa ?backend=…"; return; }
+    localStorage.setItem("backendUrl", BACKEND_URL);
+    const initData = tg && tg.initData ? tg.initData : "";
+    if (initData) {
+      const s = await api("/api/session", {method: "POST", body: JSON.stringify({initData})});
+      localStorage.setItem("sessionToken", s.sessionToken);     // sessão 7 dias
+      $("banner").textContent = s.banner;
+      $("banner").classList.toggle("ok", !s.executionEnabled);
+    } else if (localStorage.getItem("sessionToken")) {
+      const s = await api("/api/session");
+      $("banner").textContent = s.banner;
+      $("banner").classList.toggle("ok", !s.executionEnabled);
+    } else {
+      $("banner").textContent = "Abre a app pelo botão inline do bot (/app) para trazer o initData.";
+      return;
+    }
+    await refresh();
+  } catch (e) {
+    $("banner").textContent = "Backend não ligado: " + e.message;
+    addError("ligação", e.message);
+  }
+}
+
+async function refresh() {
+  try {
+    state = await api("/api/state");
+    render();
+  } catch (e) {
+    // Leitura desligada ou sem chaves é estado honesto, não dados inventados.
+    $("pnlSums").textContent = "Sem leitura do backend: " + e.message;
+    $("historySummary").textContent = "Sem leitura do backend: " + e.message;
+    addError("estado", e.message);
+    renderErrors();
+  }
+}
+setInterval(() => { if (localStorage.getItem("sessionToken")) refresh(); }, 5000); // auto-refresh 5s
+
+// Pesquisa de símbolos: só os 592 da lista final.
+$("symbolSearch").addEventListener("input", () => {
+  const q = $("symbolSearch").value.trim().toUpperCase();
+  selectedSymbol = SYMBOLS.includes(q) ? q : "";
+  const hits = q ? SYMBOLS.filter((s) => s.includes(q)).slice(0, 20) : [];
+  $("symbolResults").innerHTML = hits.map((s) => `<button data-sym="${s}">${s}</button>`).join("");
+  $("symbolResults").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    selectedSymbol = b.dataset.sym; $("symbolSearch").value = selectedSymbol; $("symbolResults").innerHTML = "";
+  }));
+});
+$("sideLong").addEventListener("click", () => { side = "long"; $("sideLong").classList.add("on"); $("sideShort").classList.remove("on"); });
+$("sideShort").addEventListener("click", () => { side = "short"; $("sideShort").classList.add("on"); $("sideLong").classList.remove("on"); });
+$("marginBtns").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+  marginPct = Number(b.dataset.m);
+  $("marginBtns").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  riskWarnings();
+}));
+function riskWarnings() {
+  const n = state && state.positions ? state.positions.length : 0;
+  const msgs = [];
+  if (n >= 6) msgs.push(`Já tens ${n} posições abertas (aviso 6 a 8, sem bloquear).`);
+  if (marginPct === 3) msgs.push("Margem 3% é excecional; o normal é 1 a 2%.");
+  $("riskWarn").textContent = msgs.join(" ");
+}
+
+$("reviewOpen").addEventListener("click", () => {
+  const leverage = Number($("leverage").value);
+  const stopLoss = Number($("stopLoss").value);
+  const takeProfit = $("takeProfit").value ? Number($("takeProfit").value) : null;
+  if (!selectedSymbol) return addError("abertura", "Escolhe um par dos 592 da lista final.");
+  if (!(leverage >= 1 && leverage <= 10)) return addError("abertura", "Alavancagem máxima é 10x.");
+  if (!(stopLoss > 0)) return addError("abertura", "Stop loss é obrigatório.");
+  pendingOpen = {type: "open", symbol: selectedSymbol, side, marginPct, leverage, stopLoss, takeProfit};
+  $("summaryText").innerHTML =
+    `<b>${esc(selectedSymbol)}</b> ${side.toUpperCase()} · margem ${marginPct}% · ${leverage}x<br>` +
+    `<span class="sl">SL ${stopLoss}</span>${takeProfit ? " · TP " + takeProfit : " · sem TP"}`;
+  $("summary").style.display = "block";
+  window.scrollTo({top: 0, behavior: "smooth"});   // resumo só no topo
+});
+$("cancelOpen").addEventListener("click", () => { pendingOpen = null; $("summary").style.display = "none"; });
+$("confirmOpen").addEventListener("click", async () => {
+  if (!pendingOpen) return;
+  const action = pendingOpen; pendingOpen = null; $("summary").style.display = "none";
+  await sendAction(action);                        // confirma na app, sem ir ao bot; nunca fecha a app
+});
+
+// Ponte segura: POST enfileira, poll autenticado até concluir. Sem sendData.
+async function sendAction(action) {
+  try {
+    const idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+    const created = await api("/api/actions", {
+      method: "POST",
+      body: JSON.stringify({confirm: true, idempotencyKey, action}),
+    });
+    toast("Pedido na fila segura…");
+    const id = created.action.id;
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const polled = await api("/api/actions/" + encodeURIComponent(id));
+      if (polled.action.status === "done") {
+        toast("Concluído: " + action.type + (polled.action.result && polled.action.result.slConfirmed === false ? " (SL NÃO confirmado, verifica já)" : ""));
+        await refresh(); return;
+      }
+      if (polled.action.status === "error") throw new Error(polled.action.error || "Ação falhou.");
+    }
+    throw new Error("Tempo de espera do poll esgotado; verifica Posições e ÚLTIMO ERRO.");
+  } catch (e) {
+    addError("ação " + action.type, e.message);
+    toast("Falhou: " + e.message);
+  }
+}
+
+function askClose(text, action) {
+  $("modalText").textContent = text + " Tens a certeza de que queres fechar?";
+  modalAction = action;
+  $("modal").style.display = "flex";
+}
+$("modalNo").addEventListener("click", () => { modalAction = null; $("modal").style.display = "none"; });
+$("modalYes").addEventListener("click", async () => {
+  const action = modalAction; modalAction = null; $("modal").style.display = "none";
+  if (action) await sendAction(action);
+});
+$("closePositives").addEventListener("click", () => askClose("Fechar só as posições positivas.", {type: "closePositives"}));
+$("closeAll").addEventListener("click", () => askClose("Fechar todas as posições.", {type: "closeAll"}));
+
+function render() {
+  if (!state) { renderErrors(); return; }
+  const bal = state.balance || {};
+  $("balanceLine").textContent = "Saldo disponível: " + money(bal.totalAvailableBalance ?? bal.totalEquity);
+  const pos = state.positions || [];
+  const sum = (arr) => arr.reduce((a, p) => a + (Number(p.unrealisedPnl) || 0), 0);
+  const sumPct = (arr) => arr.reduce((a, p) => a + (Number(p.pnlPct) || 0), 0);
+  const positives = pos.filter((p) => (p.pnlPct ?? 0) > 0);
+  const negatives = pos.filter((p) => (p.pnlPct ?? 0) <= 0);
+  const line = (label, arr, cls) =>
+    `<span class="${cls}">${label} (${arr.length}): ${money(sum(arr))} · ${pct(sumPct(arr))}</span>`;
+  $("pnlSums").innerHTML = pos.length
+    ? [line("POSITIVAS", positives, "pos"), line("NEGATIVAS", negatives, "neg"), line("TOTAL", pos, "")].join("<br>")
+    : "Sem posições abertas devolvidas pelo backend.";
+  $("closePositives").textContent = `POSITIVAS (${positives.length})`;
+
+  $("positions").innerHTML = pos.map((p, i) => `
+    <div class="card">
+      <div class="row"><b class="grow">${esc(p.symbol)} ${esc(p.side.toUpperCase())} ${esc(p.leverage)}x</b>
+      <span class="${(p.pnlPct ?? 0) >= 0 ? "pos" : "neg"}">${money(p.unrealisedPnl)} · ${pct(p.pnlPct)}</span></div>
+      <div class="mut">Entrada ${esc(p.entryPrice)} · Mark ${esc(p.markPrice)} · Qtd ${esc(p.size)}</div>
+      <div class="row" style="margin:6px 0">
+        <span class="sl">SL ${p.stopLoss ?? "não definido"}</span>
+        ${p.slConfirmed ? '<span class="badge grn">SL confirmado ✓</span>' : '<span class="badge red">SL não confirmado</span>'}
+        <span class="badge yel" id="beBadge-${i}" hidden>BE 0,1%</span>
+        <span class="badge grn" id="bePlusBadge-${i}" hidden></span>
+      </div>
+      <div class="row">
+        <button class="small" data-act="be" data-i="${i}">BE 0,1%</button>
+        <input id="bePlus-${i}" type="number" step="any" placeholder="BE+ % PnL" style="width:110px">
+        <button class="small" data-act="beplus" data-i="${i}">BE+</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input id="closePct-${i}" type="number" min="1" max="99" placeholder="Fechar %" style="width:110px">
+        ${[20,25,50,75].map((v) => `<button class="small" data-pct="${v}" data-i="${i}">${v}%</button>`).join("")}
+        <button class="small red" data-act="closePct" data-i="${i}">Fechar %</button>
+        <button class="small red" data-act="close" data-i="${i}">Fechar</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input id="sl-${i}" type="number" step="any" value="${p.stopLoss ?? ""}" placeholder="Definir SL" style="width:150px">
+        <button class="small" data-act="setsl" data-i="${i}">Definir SL</button>
+      </div>
+    </div>`).join("") || '<div class="card mut">Sem posições abertas.</div>';
+
+  $("positions").querySelectorAll("button[data-pct]").forEach((b) => b.addEventListener("click", () => {
+    $("closePct-" + b.dataset.i).value = b.dataset.pct;
+  }));
+  $("positions").querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => {
+    const i = Number(b.dataset.i), p = pos[i];
+    if (b.dataset.act === "be") {
+      $("beBadge-" + i).hidden = false;   // selo amarelo na entrada
+      sendAction({type: "setBE", symbol: p.symbol});
+    } else if (b.dataset.act === "beplus") {
+      const v = Number($("bePlus-" + i).value);
+      if (!(v > 0)) return addError("BE+", "Indica a % de PnL a proteger.");
+      const badge = $("bePlusBadge-" + i);
+      badge.textContent = `BE+ ${v}% ✓`; badge.hidden = false;  // selo verde
+      sendAction({type: "setBEPlus", symbol: p.symbol, protectPnlPct: v});
+    } else if (b.dataset.act === "setsl") {
+      const v = Number($("sl-" + i).value);
+      if (!(v > 0)) return addError("SL", "Indica o preço do SL.");
+      sendAction({type: "setSL", symbol: p.symbol, stopLoss: v});
+    } else if (b.dataset.act === "close") {
+      askClose(`Fechar ${p.symbol} por inteiro.`, {type: "close", symbol: p.symbol});
+    } else if (b.dataset.act === "closePct") {
+      const v = Number($("closePct-" + i).value);
+      if (!(v >= 1 && v <= 99)) return addError("fechar %", "Percentagem entre 1% e 99%.");
+      askClose(`Fechar ${v}% de ${p.symbol}.`, {type: "closePercent", symbol: p.symbol, percent: v});
+    }
+  }));
+
+  const hist = state.history || [];
+  const wins = hist.filter((h) => Number(h.closedPnl) > 0);
+  const losses = hist.filter((h) => Number(h.closedPnl) <= 0);
+  const total = hist.reduce((a, h) => a + (Number(h.closedPnl) || 0), 0);
+  $("historySummary").innerHTML = hist.length
+    ? `Total: ${money(total)} · Ganhas: ${wins.length} · Perdidas: ${losses.length}`
+    : "Sem operações fechadas devolvidas pelo backend. Nada inventado.";
+  $("history").innerHTML = hist.map((h) => {
+    const pnl = Number(h.closedPnl);
+    const pnlPct = h.entryPrice && h.exitPrice
+      ? ((Number(h.exitPrice) / Number(h.entryPrice) - 1) * 100) : null;
+    return `<div class="row" style="border-top:1px solid var(--line);padding:7px 0">
+      <span class="grow">${esc(h.symbol)} <span class="mut">${esc(h.side || "")}</span></span>
+      <span class="${pnl >= 0 ? "pos" : "neg"}">${visible ? money(pnl) + " · " : ""}${pct(pnlPct)}</span></div>`;
+  }).join("");
+  riskWarnings();
+  renderErrors();
+}
+
+connect();
+</script>
+</body>
+</html>
