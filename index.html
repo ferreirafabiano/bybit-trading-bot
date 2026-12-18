@@ -330,7 +330,7 @@ $("closeAll").addEventListener("click", () => askClose("Fechar todas as posiçõ
 function render() {
   if (!state) { renderErrors(); return; }
   const savedInputs = {};
-  document.querySelectorAll("#positions input").forEach((el) => { if (el.id) savedInputs[el.id] = el.value; });
+  document.querySelectorAll("#positions input").forEach((el) => { if (el.id && (!el.id.startsWith("sl-") || el === document.activeElement)) savedInputs[el.id] = el.value; });
   const focusedId = document.activeElement && document.activeElement.id ? document.activeElement.id : null;
   const bal = state.balance || {};
   $("balanceLine").textContent = "Saldo disponível: " + money(bal.totalAvailableBalance ?? bal.totalEquity);
