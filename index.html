@@ -343,6 +343,11 @@ function render() {
     : "Sem posições abertas devolvidas pelo backend.";
   $("closePositives").textContent = `POSITIVAS (${positives.length})`;
 
+  const protectPct = (p) => {
+    if (!p.stopLoss || !p.entryPrice) return 0;
+    const move = p.side === "long" ? (p.stopLoss / p.entryPrice - 1) : (1 - p.stopLoss / p.entryPrice);
+    return move * 100 * Number(p.leverage || 1);
+  };
   $("positions").innerHTML = pos.map((p, i) => `
     <div class="card">
       <div class="row"><b class="grow">${esc(p.symbol)} ${esc(p.side.toUpperCase())} ${esc(p.leverage)}x</b>
@@ -351,8 +356,7 @@ function render() {
       <div class="row" style="margin:6px 0">
         <span class="sl">SL ${p.stopLoss ?? "não definido"}</span>
         ${p.slConfirmed ? '<span class="badge grn">SL confirmado ✓</span>' : '<span class="badge red">SL não confirmado</span>'}
-        <span class="badge yel" id="beBadge-${i}" hidden>BE 0,1%</span>
-        <span class="badge grn" id="bePlusBadge-${i}" hidden></span>
+        ${protectPct(p) > 0.15 ? `<span class="badge grn">BE+ ${protectPct(p).toFixed(2).replace(".", ",")}% ✓</span>` : protectPct(p) >= 0.05 ? '<span class="badge yel">BE 0,1%</span>' : ""}
       </div>
       <div class="row">
         <button class="small" data-act="be" data-i="${i}">BE 0,1%</button>
@@ -377,13 +381,10 @@ function render() {
   $("positions").querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => {
     const i = Number(b.dataset.i), p = pos[i];
     if (b.dataset.act === "be") {
-      $("beBadge-" + i).hidden = false;   // selo amarelo na entrada
       sendAction({type: "setBE", symbol: p.symbol});
     } else if (b.dataset.act === "beplus") {
       const v = Number($("bePlus-" + i).value);
       if (!(v > 0)) return addError("BE+", "Indica a % de PnL a proteger.");
-      const badge = $("bePlusBadge-" + i);
-      badge.textContent = `BE+ ${v}% ✓`; badge.hidden = false;  // selo verde
       sendAction({type: "setBEPlus", symbol: p.symbol, protectPnlPct: v});
     } else if (b.dataset.act === "setsl") {
       const v = Number($("sl-" + i).value);
