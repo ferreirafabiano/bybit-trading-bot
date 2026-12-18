@@ -418,9 +418,15 @@ function config(env) {
   };
 }
 
+const CORS = {
+  "Access-Control-Allow-Origin": "https://ferreirafabiano.github.io",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Max-Age": "86400",
+};
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
-    status, headers: { "Content-Type": "application/json" },
+    status, headers: { "Content-Type": "application/json", ...CORS },
   });
 }
 function fail(status, message, where) {
@@ -749,6 +755,7 @@ async function handleRequest(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
   try {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (path === "/telegram/setup" && request.method === "POST") {
       if (!cfg.botToken) return fail(503, "Sem token configurado.", "setup");
       const hook = new URL("/telegram/webhook", url.origin).toString();
