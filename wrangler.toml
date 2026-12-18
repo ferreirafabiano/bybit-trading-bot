@@ -7,3 +7,5 @@ compatibility_date = "2026-12-18"
 EXECUTION_ENABLED = "false"
 READ_ENABLED = "false"
 MINIAPP_URL = "https://ferreirafabiano.github.io/bybit-trading-bot/?backend=https://bybit-trading-bot.ferreira-fabiano.workers.dev"
+
+# Redeploy para aplicar Secrets criados no Dashboard
