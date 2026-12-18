@@ -677,8 +677,15 @@ async function executeAction(cfg, action) {
     const p = find(a.symbol);
     if (!p) throw new Error(`Sem posição aberta em ${a.symbol}.`);
     let sl;
-    if (a.type === "setBE") sl = beSlPrice(p);
-    else if (a.type === "setBEPlus") sl = bePlusSlPrice({ ...p, protectPnlPct: Number(a.protectPnlPct) });
+    if (a.type === "setBE") {
+      if (!(p.pnlPct > 0.1)) throw new Error(`PnL atual ${p.pnlPct.toFixed(2)}% ainda não permite BE 0,1%.`);
+      sl = beSlPrice(p);
+    } else if (a.type === "setBEPlus") {
+      const protect = Number(a.protectPnlPct);
+      if (!(protect > 0)) throw new Error("Indica a % de PnL a proteger.");
+      if (!(protect < p.pnlPct)) throw new Error(`BE+ ${protect}% acima do PnL atual ${p.pnlPct.toFixed(2)}%. Escolhe menos que o PnL atual.`);
+      sl = bePlusSlPrice({ ...p, protectPnlPct: protect });
+    }
     else {
       sl = Number(a.stopLoss);
       if (!(sl > 0)) throw new Error("SL inválido.");
