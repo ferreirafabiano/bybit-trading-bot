@@ -632,7 +632,13 @@ async function executeAction(cfg, action) {
   }
 
   const closeOne = async (p, pct) => {
-    const qty = pct >= 100 ? Number(p.size) : roundToStep(Number(p.size) * pct / 100, "0.00000001");
+    let qty = Number(p.size);
+    if (pct < 100) {
+      const inst = await bybit.instrument(p.symbol);
+      const spec = (((inst || {}).list || [])[0]) || {};
+      const step = (spec.lotSizeFilter || {}).qtyStep;
+      qty = roundToStep(Number(p.size) * pct / 100, step);
+    }
     if (!(qty > 0)) throw new Error(`Quantidade de fecho inválida em ${p.symbol}.`);
     const placed = await bybit.placeOrder({
       symbol: p.symbol, side: p.side === "long" ? "Sell" : "Buy",
