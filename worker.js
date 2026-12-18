@@ -500,6 +500,21 @@ function normalizePositions(result) {
   });
 }
 
+
+function accountBalance(account) {
+  const coins = (account && account.coin) || [];
+  const usdt = coins.find((c) => c.coin === "USDT") || {};
+  const pick = (...vals) => {
+    for (const v of vals) { const n = Number(v); if (Number.isFinite(n) && n > 0) return String(n); }
+    return null;
+  };
+  return {
+    totalEquity: pick(account.totalEquity, usdt.equity, account.totalWalletBalance, usdt.walletBalance),
+    totalAvailableBalance: pick(account.totalAvailableBalance, usdt.availableToWithdraw, usdt.equity, account.totalEquity),
+    totalWalletBalance: pick(account.totalWalletBalance, usdt.walletBalance),
+  };
+}
+
 async function handleState(cfg) {
   if (!cfg.readEnabled) return fail(403, "Leitura desligada no backend (READ_ENABLED).", "state");
   if (!cfg.bybitKey || !cfg.bybitSecret) return fail(403, "Chaves Demo Trading em falta no backend.", "state");
@@ -538,11 +553,7 @@ async function handleState(cfg) {
     }));
     return json({
       ok: true, environment: ENVIRONMENT, executionEnabled: cfg.executionEnabled,
-      balance: {
-        totalEquity: account.totalEquity ?? null,
-        totalAvailableBalance: account.totalAvailableBalance ?? null,
-        totalWalletBalance: account.totalWalletBalance ?? null,
-      },
+      balance: accountBalance(account),
       positions: pos,
       openOrders: ((orders && orders.list) || []).map((o) => ({
         symbol: o.symbol, side: o.side, orderType: o.orderType, qty: o.qty,
@@ -580,7 +591,7 @@ async function executeAction(cfg, action) {
     if (!check.ok) throw new Error(check.errors.join(" "));
     const wallet = await bybit.walletBalance();
     const account = ((wallet && wallet.list) || [])[0] || {};
-    const balance = Number(account.totalAvailableBalance ?? account.totalEquity);
+    const balance = Number(accountBalance(account).totalAvailableBalance);
     if (!(balance > 0)) throw new Error("Saldo demo não devolvido pela Bybit.");
     const margin = balance * (Number(a.marginPct) / 100);
     const notional = margin * Number(a.leverage);
