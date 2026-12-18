@@ -1,0 +1,9 @@
+# Sem segredos. Segredos só em Cloudflare > Worker > Settings > Variables and Secrets, tipo Secret.
+name = "bybit-trading-bot"
+main = "worker.js"
+compatibility_date = "2026-12-18"
+
+[vars]
+EXECUTION_ENABLED = "false"
+READ_ENABLED = "false"
+# MINIAPP_URL entra depois do primeiro deploy, com ?backend=<url do Worker>
