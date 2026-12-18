@@ -184,6 +184,8 @@ function validateOpen({ symbol, side, marginPct, leverage, stopLoss, takeProfit,
   if (Number(entryPrice) > 0 && Number(stopLoss) > 0) {
     if (side === "long" && Number(stopLoss) >= Number(entryPrice)) errors.push("SL de long tem de estar abaixo da entrada.");
     if (side === "short" && Number(stopLoss) <= Number(entryPrice)) errors.push("SL de short tem de estar acima da entrada.");
+    const slDistancePct = Math.abs(Number(stopLoss) / Number(entryPrice) - 1) * 100;
+    if (slDistancePct > 50) errors.push("SL demasiado longe da entrada. O SL é um preço, não uma percentagem.");
   }
   if (takeProfit !== undefined && takeProfit !== null && takeProfit !== "") {
     if (!(Number(takeProfit) > 0)) errors.push("Take profit inválido.");
@@ -725,8 +727,9 @@ async function handleActionPost(request, cfg) {
   actionsById.set(action.id, action);
   idempotency.set(idempotencyKey, action.id);
   queue.push(action);
-  // Ponte segura: fila + poll autenticado. Não aguardamos aqui; a app faz poll.
-  processQueue(cfg).catch((e) => recordError("fila", e.message));
+  // Ponte segura: fila + poll autenticado. Executamos dentro do pedido,
+  // senão o Worker pode terminar antes de a fila avançar.
+  await processQueue(cfg).catch((e) => recordError("fila", e.message));
   return json({ ok: true, action: publicAction(action) }, 202);
 }
 
