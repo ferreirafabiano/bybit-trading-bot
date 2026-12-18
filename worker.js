@@ -752,12 +752,17 @@ async function handleRequest(request, env) {
     if (path === "/telegram/setup" && request.method === "POST") {
       if (!cfg.botToken) return fail(503, "Sem token configurado.", "setup");
       const hook = new URL("/telegram/webhook", url.origin).toString();
-      const r = await fetch(`https://api.telegram.org/bot${cfg.botToken}/setWebhook`, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: hook, allowed_updates: ["message", "callback_query"] }),
-      });
-      const d = await r.json().catch(() => ({}));
-      return json({ ok: !!d.ok, description: d.description || null, webhook: hook });
+      try {
+        const r = await fetch(`https://api.telegram.org/bot${cfg.botToken}/setWebhook`, {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ url: hook, allowed_updates: ["message", "callback_query"] }),
+          signal: AbortSignal.timeout(8000),
+        });
+        const d = await r.json().catch(() => ({}));
+        return json({ ok: !!d.ok, status: r.status, description: d.description || null, webhook: hook });
+      } catch (e) {
+        return json({ ok: false, error: String(e && e.message || e), webhook: hook });
+      }
     }
     if (path === "/telegram/webhook" && request.method === "POST") return handleWebhook(request, cfg);
     if (path === "/api/session" && request.method === "POST") return handleSessionPost(request, cfg);
