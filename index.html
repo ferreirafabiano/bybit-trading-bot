@@ -329,6 +329,9 @@ $("closeAll").addEventListener("click", () => askClose("Fechar todas as posiçõ
 
 function render() {
   if (!state) { renderErrors(); return; }
+  const savedInputs = {};
+  document.querySelectorAll("#positions input").forEach((el) => { if (el.id) savedInputs[el.id] = el.value; });
+  const focusedId = document.activeElement && document.activeElement.id ? document.activeElement.id : null;
   const bal = state.balance || {};
   $("balanceLine").textContent = "Saldo disponível: " + money(bal.totalAvailableBalance ?? bal.totalEquity);
   const pos = state.positions || [];
@@ -399,6 +402,8 @@ function render() {
     }
   }));
 
+  Object.entries(savedInputs).forEach(([id, v]) => { const el = document.getElementById(id); if (el && v !== "") el.value = v; });
+  if (focusedId) { const el = document.getElementById(focusedId); if (el) el.focus(); }
   const hist = state.history || [];
   const wins = hist.filter((h) => Number(h.closedPnl) > 0);
   const losses = hist.filter((h) => Number(h.closedPnl) <= 0);
